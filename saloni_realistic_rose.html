@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Rose for Saloni</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070510}
+canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+#hint{position:fixed;bottom:14px;left:0;right:0;text-align:center;color:#d9b7d9;
+font:11px Georgia,serif;letter-spacing:2px;opacity:.58;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas><div id="hint">A LITTLE UNIVERSE, JUST FOR SALONI ✦</div>
+<script>
+(()=>{
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+let w,h,dpr,stars=[],dust=[],rose=[],leaves=[],stem=[],words=[];
+const phrase='I LOVE YOU SALONI';
+const languages=['I love you','Je t’aime','Te amo','Ich liebe dich','Ti amo','Eu te amo','Я тебя люблю','愛してる','사랑해','أنا أحبك','मैं तुमसे प्यार करता हूँ','Seni seviyorum','Ik hou van jou','Miluji tě','Kocham cię'];
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+
+function resize(){
+ dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;
+ canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ build();
+}
+function addTextPoint(x,y,size=5){
+ rose.push({x,y,size,rot:rand(-.12,.12),phase:rand(0,6.28),hue:rand(325,350),text:Math.random()<.78?phrase:languages[Math.floor(Math.random()*languages.length)]});
+}
+// Dense layered rose head: overlapping scalloped petals, filled with tiny glowing text.
+function build(){
+ stars=Array.from({length:180},()=>({x:rand(0,w),y:rand(0,h),r:rand(.35,1.6),p:rand(0,6.28),speed:rand(.4,1.4)}));
+ dust=Array.from({length:850},()=>({x:rand(0,w),y:rand(0,h),tx:rand(0,w),ty:rand(0,h),p:rand(0,6.28),s:rand(.5,1.8)}));
+ rose=[];leaves=[];stem=[];words=[];
+ const unit=Math.min(w/390,h/690),cx=w/2,cy=h*.39;
+ // Text arranged in a rose-like, layered radial spiral silhouette.
+ for(let layer=0;layer<8;layer++){
+  const count=170+layer*30, radius=(.12+layer*.055)*unit*310;
+  for(let i=0;i<count;i++){
+   const a=i/count*Math.PI*2+layer*.43;
+   const scallop=.78+.22*Math.cos(5*a+layer*.65);
+   const r=radius*scallop*rand(.78,1.08);
+   const x=cx+Math.cos(a)*r*.94;
+   const y=cy+Math.sin(a)*r*.70;
+   addTextPoint(x,y,rand(4.1,6.5)*unit);
+  }
+ }
+ // Fill interior with a curled spiral of text particles.
+ for(let i=0;i<950;i++){
+  const a=i*.19, r=(i/950)*Math.min(w*.29,h*.19);
+  addTextPoint(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.72,rand(4,6)*unit);
+ }
+ // Curved stem from flower base, plus leaves made from text points.
+ const baseY=cy+Math.min(w*.24,h*.18);
+ for(let i=0;i<220;i++){
+  let t=i/219;
+  stem.push({x:cx+Math.sin(t*2.6)*unit*17,y:baseY+t*unit*220,size:rand(3.8,5.3)*unit,phase:rand(0,6.28)});
+ }
+ for(const side of [-1,1]){
+  for(let i=0;i<190;i++){
+   let t=i/189;
+   let x=cx+side*(unit*10+t*unit*100);
+   let y=baseY+unit*(70+t*62)-Math.sin(t*Math.PI)*unit*32;
+   leaves.push({x,y,size:rand(3.7,5.4)*unit,side,phase:rand(0,6.28)});
+  }
+ }
+ // Floating multilingual text for the swirling interlude.
+ for(let i=0;i<100;i++) words.push({a:rand(0,6.28),r:rand(35,Math.min(w,h)*.48),z:rand(.35,1.3),txt:languages[i%languages.length],p:rand(0,6.28)});
+}
+function bg(t){
+ let g=ctx.createRadialGradient(w*.5,h*.43,0,w*.5,h*.43,Math.max(w,h)*.8);
+ g.addColorStop(0,'#24102e');g.addColorStop(.48,'#100a20');g.addColorStop(1,'#03030b');
+ ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ for(const s of stars){
+  const a=.22+.7*(.5+.5*Math.sin(t*.001*s.speed+s.p));
+  ctx.globalAlpha=a;ctx.fillStyle='#fff4ff';ctx.shadowColor='#e8a5ff';ctx.shadowBlur=9;
+  ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;ctx.shadowBlur=0;
+ // faint nebula
+ const n=ctx.createRadialGradient(w*.25,h*.38,2,w*.25,h*.38,Math.min(w,h)*.48);
+ n.addColorStop(0,'rgba(200,65,160,.12)');n.addColorStop(1,'rgba(90,30,130,0)');
+ ctx.fillStyle=n;ctx.fillRect(0,0,w,h);
+}
+function glowText(txt,x,y,size,color,blur=8,align='center'){
+ ctx.font=`italic ${size}px Georgia,serif`;ctx.textAlign=align;ctx.textBaseline='middle';
+ ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=blur;ctx.fillText(txt,x,y);ctx.shadowBlur=0;
+}
+function drawRose(t,alpha=1,scale=1){
+ const cx=w/2,cy=h*.39;
+ ctx.save();ctx.globalAlpha=alpha;
+ // bloom glow
+ let halo=ctx.createRadialGradient(cx,cy,3,cx,cy,Math.min(w*.48,h*.28));
+ halo.addColorStop(0,'rgba(255,80,190,.19)');halo.addColorStop(1,'rgba(255,50,170,0)');
+ ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
+ // Petal text
+ for(const p of rose){
+  const pulse=1+.012*Math.sin(t*.0015+p.phase);
+  const x=cx+(p.x-cx)*scale*pulse,y=cy+(p.y-cy)*scale*pulse;
+  ctx.save();ctx.translate(x,y);ctx.rotate(p.rot);
+  ctx.font=`bold ${p.size}px Georgia,serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle=`hsla(${p.hue+5*Math.sin(t*.001+p.phase)},100%,${70+10*Math.sin(t*.002+p.phase)}%,.9)`;
+  ctx.shadowColor='#ff4cae';ctx.shadowBlur=8;
+  ctx.fillText(p.text,0,0);ctx.restore();
+ }
+ // Stem and leaves in mint-green text specks
+ const baseY=cy+Math.min(w*.24,h*.18);
+ for(const p of stem){
+  const sway=Math.sin(t*.0008)*5;
+  glowText('✦',p.x+sway*Math.sin((p.y-baseY)/220),p.y,p.size,'#73ffd1',7);
+ }
+ for(const p of leaves){
+  const sway=Math.sin(t*.0008+p.phase)*3;
+  glowText('✦',p.x+sway,p.y,p.size,p.side<0?'#65e9bb':'#9affd9',6);
+ }
+ // bright tiny center
+ ctx.globalAlpha=alpha;
+ let c=ctx.createRadialGradient(cx,cy,1,cx,cy,Math.min(w,h)*.08);
+ c.addColorStop(0,'rgba(255,240,255,.55)');c.addColorStop(1,'rgba(255,100,210,0)');
+ ctx.fillStyle=c;ctx.beginPath();ctx.arc(cx,cy,Math.min(w,h)*.08,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+function draw(t){
+ bg(t);
+ const cycle=(t%26000)/26000;
+ // 0-4s: text dust gathers; 4-13s: rose grows; 13-19s: text vortex; 19-26s: rose returns.
+ let assemble=ease(clamp((cycle-.02)/.20,0,1));
+ let vortex=cycle>.49&&cycle<.75?Math.sin((cycle-.49)/.26*Math.PI):0;
+ let show=cycle<.49?1:cycle<.75?1-vortex*.86:clamp((cycle-.75)/.12,0,1);
+ if(cycle<.49){
+  // scattered particles converge toward rose position
+  for(let i=0;i<dust.length;i++){
+   const p=dust[i],q=rose[i%rose.length];
+   const x=p.x+(q.x-p.x)*assemble,y=p.y+(q.y-p.y)*assemble;
+   ctx.globalAlpha=(1-assemble)*.45+.25;
+   ctx.fillStyle=i%3?'#ff9bd8':'#fff0ff';ctx.shadowColor='#ff59c7';ctx.shadowBlur=8;
+   ctx.beginPath();ctx.arc(x,y,p.s,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;ctx.shadowBlur=0;
+ }
+ // swirling multilingual word tunnel
+ if(vortex>0){
+  const cx=w/2,cy=h*.48;
+  for(const p of words){
+   const a=p.a+t*.0007*(1.2+p.z);
+   const r=p.r*(.45+vortex*1.2);
+   const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r*.72;
+   ctx.save();ctx.translate(x,y);ctx.rotate(a+Math.PI/2);
+   ctx.globalAlpha=.2+vortex*.7;
+   glowText(p.txt,0,0,Math.max(9,15*p.z), '#ff9acb',9);
+   ctx.restore();
+  }
+ }
+ drawRose(t,show,1);
+ // Intro title appears then fades
+ if(cycle<.22){
+  const a=1-ease(clamp((cycle-.15)/.07,0,1));
+  ctx.globalAlpha=a;
+  glowText('I made you a rose that says',w/2,h*.105,Math.min(20,w*.047),'#f5d9ef',8);
+  glowText('“I love you”',w/2,h*.145,Math.min(30,w*.075),'#ffb4e4',16);
+  glowText('in a thousand little letters',w/2,h*.18,Math.min(13,w*.034),'#eac9ef',6);
+  ctx.globalAlpha=1;
+ }
+ if(cycle>.78){
+  const a=clamp((cycle-.78)/.08,0,1);
+  ctx.globalAlpha=a;
+  glowText('FOR YOU, SALONI ✦',w/2,h*.86,Math.min(19,w*.047),'#ffe0f7',13);
+  ctx.globalAlpha=1;
+ }
+ requestAnimationFrame(draw);
+}
+resize();requestAnimationFrame(draw);
+canvas.addEventListener('click',()=>{});
+})();
+</script>
+</body>
+</html>
